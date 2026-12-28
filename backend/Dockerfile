@@ -8,7 +8,7 @@ COPY src ./src
 COPY README.md ./
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev
 
-FROM python:3.12-slim-trixie
+FROM python:3.15-slim-trixie
 RUN useradd --create-home --uid 10001 app
 WORKDIR /app
 COPY --from=build --chown=app:app /app /app
