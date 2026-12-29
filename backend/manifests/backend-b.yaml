@@ -21,7 +21,7 @@ spec:
       containers:
       - name: inference-server
         # Built and loaded with `make images`. Never :latest on kind.
-        image: inference-server:0.1.2
+        image: inference-server:0.1.3
         imagePullPolicy: IfNotPresent
         env:
         - name: MODEL_VARIANT

@@ -18,11 +18,11 @@
 #   make openshell_status  # gateway pods, Sandbox resources, and CLI status
 
 BACKEND_IMAGE  := inference-server
-BACKEND_TAG    ?= 0.1.2
+BACKEND_TAG    ?= 0.1.3
 FRONTEND_IMAGE := frontend
 FRONTEND_TAG   ?= 0.4.3
 AGENT_IMAGE    := chat-agent
-AGENT_TAG      ?= 0.4.4
+AGENT_TAG      ?= 0.4.5
 SANDBOX_IMAGE  := openshell-sandbox
 SANDBOX_TAG    ?= 0.1.2
 ROUTER         := backend/manifests/router.yaml
