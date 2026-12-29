@@ -9,8 +9,8 @@ The full setup, with the tools to install and the Crusoe API key, is in the
 README's [Before You Begin](README.md#before-you-begin) section. In short:
 
 ```sh
-git clone https://github.com/kavisek/openshell-chat-demo.git
-cd openshell-chat-demo
+git clone https://github.com/kavisek/demo-openshell-chat.git
+cd demo-openshell-chat
 cp .env.example .env    # then set CRUSOE_API_KEY
 make start
 ```

@@ -8,18 +8,18 @@ requires-python = ">=3.12,<3.14"
 dependencies = [
     "alembic>=1.20.1",
     "asyncpg>=0.32.0",
-    "deepagents>=0.7.53",
+    "deepagents>=0.7.56",
     "fastapi[standard]>=0.168.5",
     "google-adk>=2.17.1",
     "httpx>=0.29.0",
     "langchain-ollama>=1.2.0",
-    "litellm>=1.114.2",
+    "litellm>=1.115.1",
     "nvidia-nat[langchain]==1.10.0",
-    "openshell==0.1.13",
+    "openshell==0.1.14",
     "pydantic-settings>=2.16.4",
     "redis>=5",
     "sqlalchemy[asyncio]>=2.1.10",
-    "strands-agents[openai]>=1.70.0",
+    "strands-agents[openai]>=1.71.0",
 ]
 
 [build-system]
@@ -39,7 +39,7 @@ dev = [
     "mypy>=2.5.0",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
-    "testcontainers[postgres]>=4.15.0",
+    "testcontainers[postgres]>=4.16.0",
     "types-grpcio>=1.0.0",
 ]
 
