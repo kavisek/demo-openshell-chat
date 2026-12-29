@@ -40,7 +40,7 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.8",
     "testcontainers[postgres]>=4.16.0",
-    "types-grpcio>=1.0.0",
+    "types-grpcio>=1.86.1.20261226",
 ]
 
 [tool.pytest.ini_options]
