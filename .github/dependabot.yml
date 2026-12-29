@@ -29,4 +29,4 @@ updates:
     # the agent's requires-python sets an upper limit.
     ignore:
       - dependency-name: python
-        update-types: [version-update:semver-major, version-update:semver-minor]
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
