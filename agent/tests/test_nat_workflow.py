@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import json
 import threading
+import time
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -37,6 +38,7 @@ class MockModel:
         self.requests: list[dict[str, Any]] = []
         self.checks_fail = False
         self.block = "Yes 4"
+        self.delay = 0.0  # Seconds before each response starts.
         model = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -50,6 +52,7 @@ class MockModel:
                     self.send_response(401)
                     self.end_headers()
                     return
+                time.sleep(model.delay)
                 delta, finish = model.reply(body)
                 self.send_response(200)
                 self.send_header("content-type", "text/event-stream")
@@ -74,7 +77,7 @@ class MockModel:
         if is_check(body):
             blocked = "BAD MESSAGE" in text or "bad answer" in text
             return {"role": "assistant", "content": self.block if blocked else "No"}, "stop"
-        user = [m["content"] for m in messages if m["role"] == "user"][-1]
+        user = [str(m["content"]) for m in messages if m["role"] == "user"][-1]
         used_tool = messages[-1]["role"] == "tool"
         if "LOOP" in user or ("TOOL" in user and not used_tool):
             call = {"index": 0, "id": f"c{len(messages)}", "type": "function",
@@ -172,6 +175,25 @@ def test_panels_running_together_keep_their_own_parameters(run: Any, model: Mock
 
 
 # --- Guardrails ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("harness", ["nat", "deepagents", "adk", "strands"])
+def test_a_calls_time_includes_the_wait_for_the_model(run: Any, model: MockModel,
+                                                      harness: str) -> None:
+    model.delay = 0.3
+    [got] = run(a_turn("TOOL"), harness=harness)
+    calls = [e["duration_ms"] for e in got if e["type"] == "llm_end"]
+    assert len(calls) == 2 and min(calls) >= 300
+    order = [k for k in types(got) if k.startswith(("llm", "tool"))]
+    assert order == ["llm_start", "llm_end", "tool_start", "tool_end", "llm_start", "llm_end"]
+
+
+@pytest.mark.parametrize("harness", ["adk", "strands"])
+def test_the_step_limit_leaves_no_unfinished_call(run: Any, model: MockModel,
+                                                  harness: str) -> None:
+    [got] = run(a_turn("LOOP", max_steps=2), harness=harness)
+    assert (types(got).count("llm_start"), types(got).count("llm_end")) == (2, 2)
+    assert len(model.requests) == 2
 
 
 def test_guardrails_are_off_by_default(run: Any, model: MockModel) -> None:

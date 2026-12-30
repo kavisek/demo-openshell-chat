@@ -58,8 +58,26 @@ class AdkHarness:
 
         shell.__doc__ = SHELL_DOC
         web_search.__doc__ = WEB_SEARCH_DOC
+        model_name = self._model.model_name
+        call: int | None = None
+
+        def start_call() -> int:
+            nonlocal call
+            if call is None:
+                call, event = tracker.llm_start(model_name)
+                emit(event)
+            return call
+
+        def before_model(callback_context: Any, llm_request: Any) -> None:
+            # ADK's first event arrives with the first token, which would leave the wait
+            # for the model out of the call's time. ADK also runs this callback just
+            # before it stops at the step limit, when no call follows.
+            if tracker.llm_calls < turn.params.max_steps:
+                start_call()
+
         agent = LlmAgent(name="chat", model=self._model.litellm(turn.params),
-                         instruction=SYSTEM_PROMPT, tools=[shell, web_search])
+                         instruction=SYSTEM_PROMPT, tools=[shell, web_search],
+                         before_model_callback=before_model)
 
         # ADK keeps history in a session. The UI sends the whole conversation each
         # turn, so replay the earlier turns into a fresh in-memory session.
@@ -73,8 +91,6 @@ class AdkHarness:
                 content=types.Content(role=role, parts=[types.Part(text=m["content"])])))
         message = types.Content(role="user", parts=[types.Part(text=last["content"])])
 
-        model_name = self._model.model_name
-        call: int | None = None
         answer = ""
         async for ev in self._run(agent, sessions, session.id, message, turn.params.max_steps):
             parts = ev.content.parts if ev.content and ev.content.parts else []
@@ -86,18 +102,18 @@ class AdkHarness:
                     emit(tracker.tool_end(r.id or r.name or "tool", r.name or "tool",
                                           clip(text, self._shell.max_output_chars)))
                 continue
-            if call is None:
-                call, event = tracker.llm_start(model_name)
-                emit(event)
+            if call is None and getattr(ev, "error_code", None):
+                continue  # ADK reports the step limit as an event, and then raises it.
+            current = start_call()
             if ev.partial:
                 for p in parts:
                     if p.text:
-                        emit({"type": "thinking" if p.thought else "token", "call": call,
+                        emit({"type": "thinking" if p.thought else "token", "call": current,
                               "delta": p.text})
                 continue
             # The non-partial event closes the LLM call with its full text and usage.
             function_calls = [p.function_call for p in parts if p.function_call]
-            emit(tracker.llm_end(call, model_name, usage_from_adk(ev.usage_metadata),
+            emit(tracker.llm_end(current, model_name, usage_from_adk(ev.usage_metadata),
                                  [{"name": fc.name, "args": fc.args or {}}
                                   for fc in function_calls]))
             call = None

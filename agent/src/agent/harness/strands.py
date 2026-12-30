@@ -82,7 +82,9 @@ class StrandsHarness:
         answer = ""
         async for ev in self._run(self._agent(turn), turn.messages[-1]["content"]):
             raw = ev.get("event", {})
-            if "messageStart" in raw:
+            # Each cycle of the loop starts with a model call. messageStart arrives only
+            # when the model responds, which would leave the wait out of the call's time.
+            if ev.get("start_event_loop") or ("messageStart" in raw and call is None):
                 if tracker.llm_calls >= turn.params.max_steps:
                     break  # The step limit: stop before another model call.
                 call, event = tracker.llm_start(model_name)
