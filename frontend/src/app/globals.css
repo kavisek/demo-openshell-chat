@@ -112,7 +112,6 @@ pre { font-family: var(--mono); font-size: 12px; margin: 0; white-space: pre-wra
 .chat-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
 .chat-item { display: flex; align-items: center; border-radius: 8px; }
 .chat-item:hover, .chat-item.active { background: var(--card); }
-.chat-item.active { box-shadow: inset 2px 0 0 var(--accent); }
 .chat-open {
   flex: 1;
   min-width: 0;
