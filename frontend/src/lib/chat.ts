@@ -98,7 +98,7 @@ export type RunParams = {
   max_tokens: number | null;
   thinking: boolean;
   max_steps: number;
-  // Missing on panels saved before Guardrails, which means off.
+  // On by default. Missing on panels saved before Guardrails, which means off.
   guardrails?: boolean;
 };
 
@@ -107,8 +107,17 @@ export const DEFAULT_PARAMS: RunParams = {
   max_tokens: null,
   thinking: true,
   max_steps: 8,
-  guardrails: false,
+  guardrails: true,
 };
+
+/**
+ * The parameters a turn runs with. Guardrails are on by default, but the agent rejects
+ * turns that ask for them when it reports that it can't run them, so leave them off then.
+ * If the agent hasn't reported yet, ask for them: a turn never skips the checks silently.
+ */
+export function effectiveParams(params: RunParams, guardrailsAvailable: boolean | undefined): RunParams {
+  return guardrailsAvailable === false ? { ...params, guardrails: false } : params;
+}
 
 /** One side of the split screen: its own harness, parameters, messages, and sandbox. */
 export type Panel = {

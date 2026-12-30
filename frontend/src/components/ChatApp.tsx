@@ -13,6 +13,7 @@ import {
   type ChatSummary,
   chatTurns,
   costUsd,
+  effectiveParams,
   emptyTrace,
   formatUsd,
   hasMessages,
@@ -362,12 +363,13 @@ export default function ChatApp() {
 
   async function runPanel(chatId: string, panel: Panel, content: string, now: number) {
     const user: Message = { id: newId(), role: "user", content, createdAt: now };
+    const params = effectiveParams(panel.params, info?.guardrails?.available);
     const reply: Message = {
       id: newId(),
       role: "assistant",
       content: "",
       createdAt: now,
-      trace: emptyTrace(info?.llm?.pricing ?? undefined, panel.harness, panel.params),
+      trace: emptyTrace(info?.llm?.pricing ?? undefined, panel.harness, params),
     };
     const history = historyFor([...panel.messages, user]);
 
@@ -386,7 +388,7 @@ export default function ChatApp() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ chat_id: panel.id, messages: history, harness: panel.harness, params: panel.params }),
+        body: JSON.stringify({ chat_id: panel.id, messages: history, harness: panel.harness, params }),
         signal: controller.signal,
       });
       if (!res.ok || !res.body) {
@@ -639,7 +641,7 @@ export default function ChatApp() {
                   side={SIDES[i]}
                   panel={panel}
                   available={available}
-                  guardrailsAvailable={info?.guardrails?.available ?? false}
+                  guardrailsAvailable={info?.guardrails?.available}
                   disabled={Boolean(running[panel.id])}
                   onChange={(change) => setPanelConfig(panel.id, change)}
                 />
@@ -771,7 +773,8 @@ function ParamsBar(props: {
   side: string;
   panel: Panel;
   available: Set<string>;
-  guardrailsAvailable: boolean;
+  // Undefined until the agent reports it.
+  guardrailsAvailable: boolean | undefined;
   disabled: boolean;
   onChange: (change: { harness?: Harness; params?: Partial<RunParams> }) => void;
 }) {
@@ -820,16 +823,15 @@ function ParamsBar(props: {
       </label>
       <label
         title={
-          guardrailsAvailable
+          guardrailsAvailable !== false
             ? "Check your message and the answer with NeMo Guardrails. Answers appear only after the check."
             : "NeMo Guardrails needs a Crusoe model and API key"
         }
       >
         <input
           type="checkbox"
-          checked={p.guardrails ?? false}
-          // A panel that already has it on can still turn it off.
-          disabled={!guardrailsAvailable && !p.guardrails}
+          checked={effectiveParams(p, guardrailsAvailable).guardrails ?? false}
+          disabled={guardrailsAvailable === false}
           onChange={(e) => onChange({ params: { guardrails: e.target.checked } })}
         />
         Guardrails

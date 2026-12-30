@@ -353,7 +353,7 @@ Open http://localhost:9000. The bar at the top has two tabs: **Chat**, and
   out**), whether the model thinks first, and the cap on LLM calls in one turn
   (**Steps**). They apply from the panel's next turn. If a turn reaches the
   Steps limit before the model answers, the reply says so, rather than ending
-  empty. **Guardrails** turns on
+  empty. **Guardrails**, which is on by default, runs
   [NeMo Guardrails checks](#check-messages-and-answers-with-guardrails).
 - **Message box:** **Both** sends your message to both panels at once, so you
   can compare them on the same prompt. **Left** or **Right** sends it to one
@@ -419,7 +419,8 @@ Keep the following differences in mind:
 
 ### Check Messages and Answers with Guardrails
 
-Each panel has a **Guardrails** setting, which is off by default. When it's on,
+Each panel has a **Guardrails** setting, which is on by default in new chats.
+Chats that you already have keep their setting. When it's on,
 [NeMo Guardrails](https://docs.nvidia.com/nemo/guardrails/latest/) checks the
 panel's turns, whichever harness it runs:
 
@@ -434,10 +435,13 @@ rail that was hit and the rule that was broken, such as `self check input` and
 rule, so treat it as a hint. The checks' tokens appear in the **Tokens** tab.
 
 To compare a harness with and without guardrails, run it in both panels, and turn
-on **Guardrails** in one.
+off **Guardrails** in one.
 
 Keep the following in mind:
 
+- **Requirements:** the checks need a Crusoe model. If you point `workflow.yml` at
+  the `local` Ollama model, the setting is unavailable, and turns run without
+  checks.
 - **Streaming:** the answer and the model's thinking appear all at once, after
   the answer passes. Tool calls still appear as they happen.
 - **Cost:** each check is one extra call to the same model.

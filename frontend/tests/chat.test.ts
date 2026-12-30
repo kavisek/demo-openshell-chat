@@ -19,6 +19,7 @@ import {
   chatTurns,
   chatUsage,
   costUsd,
+  effectiveParams,
   emptyTrace,
   formatUsd,
   hasMessages,
@@ -86,6 +87,16 @@ describe("IDs and new chats", () => {
     assert.deepEqual(panel.params, DEFAULT_PARAMS);
     panel.params.temperature = 1;
     assert.equal(DEFAULT_PARAMS.temperature, 0.2);
+  });
+
+  test("guardrails are on in new chats, and off only if the agent can't run them", () => {
+    assert.deepEqual(newChat().panels.map((p) => p.params.guardrails), [true, true]);
+    assert.equal(effectiveParams(DEFAULT_PARAMS, true).guardrails, true);
+    assert.equal(effectiveParams(DEFAULT_PARAMS, undefined).guardrails, true);
+    assert.deepEqual(effectiveParams(DEFAULT_PARAMS, false), { ...DEFAULT_PARAMS, guardrails: false });
+    // A panel that turned them off, or was saved before they existed, stays off.
+    assert.equal(effectiveParams({ ...DEFAULT_PARAMS, guardrails: false }, true).guardrails, false);
+    assert.equal(effectiveParams({ ...DEFAULT_PARAMS, guardrails: undefined }, true).guardrails, undefined);
   });
 
   test("every harness has a display name", () => {
