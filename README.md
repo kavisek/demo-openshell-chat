@@ -345,6 +345,9 @@ Open http://localhost:9000. The bar at the top has two tabs: **Chat**, and
   the two panels, to change their widths. With a divider focused, the Left and
   Right arrow keys move it, and a double-click resets it. The app remembers the
   sizes in your browser.
+- **Dark mode:** click the button at the right end of the navigation bar to switch
+  between light and dark mode. The app follows your system setting until you
+  choose, and then remembers your choice in your browser.
 - **Parameters:** the bar above the message box holds each panel's settings:
   the harness, the temperature, the output token cap per LLM call (**Max
   out**), whether the model thinks first, and the cap on LLM calls in one turn

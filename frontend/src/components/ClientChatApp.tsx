@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 
 import { PoliciesView } from "@/components/PoliciesView";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 // Chats live in localStorage, so the app renders only in the browser. Rendering it on
 // the server would produce an empty list that doesn't match the hydrated one.
@@ -59,6 +60,7 @@ export default function ClientChatApp() {
             </button>
           ))}
         </div>
+        <ThemeToggle />
       </nav>
       {/* The chat stays mounted while another tab is open, so running turns continue. */}
       <div className="view" hidden={view !== "chat"}>

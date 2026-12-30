@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light;
   --bg: #f7f7f8;
   --fg: #1b1b1f;
   --muted: #6b6b76;
@@ -20,23 +21,23 @@
   --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #121214;
-    --fg: #ececf1;
-    --muted: #9a9aa6;
-    --card: #1c1c20;
-    --panel: #17171a;
-    --border: #2e2e35;
-    --user: #ececf1;
-    --user-fg: #121214;
-    --llm: #60a5fa;
-    --tool: #fb923c;
-    --guard: #a78bfa;
-    --ok: #4ade80;
-    --bad: #f87171;
-    --idle: #52525b;
-  }
+/* lib/theme.ts sets data-theme, from the saved choice or the system setting. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121214;
+  --fg: #ececf1;
+  --muted: #9a9aa6;
+  --card: #1c1c20;
+  --panel: #17171a;
+  --border: #2e2e35;
+  --user: #ececf1;
+  --user-fg: #121214;
+  --llm: #60a5fa;
+  --tool: #fb923c;
+  --guard: #a78bfa;
+  --ok: #4ade80;
+  --bad: #f87171;
+  --idle: #52525b;
 }
 
 * { box-sizing: border-box; }
@@ -82,6 +83,18 @@ pre { font-family: var(--mono); font-size: 12px; margin: 0; white-space: pre-wra
 }
 .nav-tab:hover { color: var(--fg); }
 .nav-tab.active { color: var(--fg); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+.theme-toggle {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-left: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--muted);
+}
+.theme-toggle:hover { color: var(--fg); border-color: var(--muted); }
 .view { flex: 1; min-height: 0; }
 .view[hidden] { display: none; }
 
