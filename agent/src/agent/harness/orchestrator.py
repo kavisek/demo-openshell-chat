@@ -66,7 +66,8 @@ class HarnessRunner:
             raise RuntimeError("Guardrails aren't available.")
         emit(tracker.guardrail_start(stage))
         verdict = await self._guard.check(stage, turn.messages[-1]["content"], answer)
-        emit(tracker.guardrail_end(stage, verdict.blocked, verdict.usage))
+        emit(tracker.guardrail_end(stage, verdict.blocked, verdict.usage, verdict.rail,
+                                   verdict.rails, verdict.reason))
         if verdict.blocked:
             emit({"type": "final", "content": REFUSALS[stage], **tracker.summary()})
         return not verdict.blocked

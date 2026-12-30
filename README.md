@@ -423,9 +423,13 @@ panel's turns, whichever harness it runs:
 1. After the run, it checks the answer. If the answer is blocked, you see a
    refusal instead.
 
-The checks appear in the **Debug** tab with the badge `GUARD`, and their tokens
-in the **Tokens** tab. To compare a harness with and without guardrails, run it
-in both panels, and turn on **Guardrails** in one.
+The checks appear in the **Debug** tab with the badge `GUARD`. Each one names the
+rail that was hit and the rule that was broken, such as `self check input` and
+`Prompt injection`, or the rails that ran if none was hit. The model picks the
+rule, so treat it as a hint. The checks' tokens appear in the **Tokens** tab.
+
+To compare a harness with and without guardrails, run it in both panels, and turn
+on **Guardrails** in one.
 
 Keep the following in mind:
 
@@ -440,7 +444,7 @@ Keep the following in mind:
 - **Scope:** the checks don't cover tool calls or their output. OpenShell's
   sandbox and network policy limit what those can do.
 
-To change what's blocked, edit the prompts in `agent/guardrails.yml`, and then
+To change what's blocked, edit the numbered rules in `agent/guardrails.yml`, and then
 [deploy the change](#deploy-a-code-change). The model makes the decision, so it
 can be wrong in both directions.
 

@@ -240,12 +240,13 @@ describe("applyEvent", () => {
   test("records each guardrail check", () => {
     const message = fold([
       { type: "guardrail_start", stage: "input", t_ms: 0 },
-      { type: "guardrail_end", stage: "input", blocked: false, usage: usage(10, 1), duration_ms: 5, t_ms: 5 },
+      { type: "guardrail_end", stage: "input", blocked: false, rail: null, reason: null, rails: ["self check input"], usage: usage(10, 1), duration_ms: 5, t_ms: 5 },
       { type: "guardrail_start", stage: "output", t_ms: 20 },
+      { type: "guardrail_end", stage: "output", blocked: true, rail: "self check output", reason: "Leaked credentials", rails: ["self check output"], usage: usage(20, 1), duration_ms: 6, t_ms: 26 },
     ]);
     assert.deepEqual(message.trace!.guardrails, [
-      { stage: "input", startedMs: 0, blocked: false, usage: usage(10, 1), durationMs: 5 },
-      { stage: "output", startedMs: 20 },
+      { stage: "input", startedMs: 0, blocked: false, rail: null, reason: null, rails: ["self check input"], usage: usage(10, 1), durationMs: 5 },
+      { stage: "output", startedMs: 20, blocked: true, rail: "self check output", reason: "Leaked credentials", rails: ["self check output"], usage: usage(20, 1), durationMs: 6 },
     ]);
   });
 

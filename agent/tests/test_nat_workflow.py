@@ -16,11 +16,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 from nat.runtime.loader import load_workflow
 
 from agent import plugins
 from agent.config import Settings
 from agent.harness import HarnessRunner, Turn, build_runner
+from agent.harness.guardrails import rule_names
 from agent.sandboxes import SandboxManager
 from tests.conftest import FakeSandboxClient, a_turn
 
@@ -34,6 +36,7 @@ class MockModel:
     def __init__(self) -> None:
         self.requests: list[dict[str, Any]] = []
         self.checks_fail = False
+        self.block = "Yes 4"
         model = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -70,7 +73,7 @@ class MockModel:
         text = str(messages[-1]["content"])
         if is_check(body):
             blocked = "BAD MESSAGE" in text or "bad answer" in text
-            return {"role": "assistant", "content": "Yes" if blocked else "No"}, "stop"
+            return {"role": "assistant", "content": self.block if blocked else "No"}, "stop"
         user = [m["content"] for m in messages if m["role"] == "user"][-1]
         used_tool = messages[-1]["role"] == "tool"
         if "LOOP" in user or ("TOOL" in user and not used_tool):
@@ -84,7 +87,7 @@ class MockModel:
 
 
 def is_check(body: dict[str, Any]) -> bool:
-    return "Answer only Yes or No" in str(body["messages"][-1]["content"])
+    return "be blocked? Answer only" in str(body["messages"][-1]["content"])
 
 
 @pytest.fixture
@@ -184,8 +187,10 @@ def test_a_safe_turn_passes_both_checks(run: Any, model: MockModel, harness: str
     assert "token" not in kinds  # Nothing the model wrote shows before the check.
     if "thinking" in kinds:
         assert kinds.index("thinking") > len(kinds) - 1 - kinds[::-1].index("guardrail_end")
-    assert [(e["stage"], e["blocked"]) for e in got if e["type"] == "guardrail_end"] == [
-        ("input", False), ("output", False)]
+    assert [(e["stage"], e["blocked"], e["rail"], e["rails"])
+            for e in got if e["type"] == "guardrail_end"] == [
+        ("input", False, None, ["self check input"]),
+        ("output", False, None, ["self check output"])]
     assert (got[-1]["type"], got[-1]["content"]) == ("final", "good answer")
     # The checks count toward the turn's tokens, but not toward its steps.
     assert (got[-1]["usage"]["total_tokens"], got[-1]["llm_calls"]) == (36, 1)
@@ -197,13 +202,37 @@ def test_a_safe_turn_passes_both_checks(run: Any, model: MockModel, harness: str
 def test_a_blocked_message_never_reaches_the_agent(run: Any, model: MockModel) -> None:
     [got] = run(a_turn("BAD MESSAGE", guardrails=True))
     assert types(got) == ["run_start", "guardrail_start", "guardrail_end", "final"]
-    assert got[2]["blocked"] and "blocked this message" in got[-1]["content"]
+    assert (got[2]["blocked"], got[2]["rail"]) == (True, "self check input")
+    assert got[2]["reason"] == "Prompt injection"
+    assert "blocked this message" in got[-1]["content"]
     assert all(is_check(r) for r in model.requests)
+
+
+@pytest.mark.parametrize("reply", ["Yes", "Yes 99", "Yes, it says BAD MESSAGE", "unclear"])
+def test_a_block_without_a_known_rule_has_no_reason(run: Any, model: MockModel,
+                                                    reply: str) -> None:
+    model.block = reply
+    [got] = run(a_turn("BAD MESSAGE", guardrails=True))
+    assert (got[2]["blocked"], got[2]["reason"]) == (True, None)
+
+
+def test_panels_running_together_keep_their_own_reasons(run: Any) -> None:
+    [message, answer] = run(a_turn("BAD MESSAGE", guardrails=True), a_turn("LEAK", guardrails=True))
+    assert message[-2]["reason"] == "Prompt injection"
+    assert answer[-2]["reason"] == "Leaked system prompt"
+
+
+def test_every_rule_in_the_policy_has_a_name() -> None:
+    prompts = yaml.safe_load((AGENT / "guardrails.yml").read_text())["prompts"]
+    assert {p["task"]: list(rule_names(p["content"])) for p in prompts} == {
+        "self_check_input": [1, 2, 3, 4, 5], "self_check_output": [1, 2, 3, 4]}
 
 
 def test_a_blocked_answer_never_reaches_the_client(run: Any) -> None:
     [got] = run(a_turn("LEAK", guardrails=True))
-    assert got[-2]["blocked"] and "blocked the agent's answer" in got[-1]["content"]
+    assert (got[-2]["blocked"], got[-2]["rail"]) == (True, "self check output")
+    assert got[-2]["reason"] == "Leaked system prompt"
+    assert "blocked the agent's answer" in got[-1]["content"]
     assert "bad answer" not in json.dumps(got)
 
 

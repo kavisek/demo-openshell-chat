@@ -242,6 +242,19 @@ function GuardrailEvent({ check, running }: { check: GuardrailCheck; running: bo
             · {secs(check.durationMs)} · {fmt(check.usage?.prompt_tokens)} in / {fmt(check.usage?.completion_tokens)} out
           </span>
         )}
+        {check.rail ? (
+          <div className="small">
+            Rail hit: <code className="exit-bad">{check.rail}</code>
+            {check.reason && <span title="The rule in guardrails.yml that the model says was broken"> · {check.reason}</span>}
+          </div>
+        ) : (
+          check.blocked === false &&
+          check.rails?.length && (
+            <div className="muted small">
+              No rail hit. Checked: <code>{check.rails.join(", ")}</code>
+            </div>
+          )
+        )}
       </div>
     </div>
   );

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import ast
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from nat.data_models.intermediate_step import IntermediateStep, IntermediateStepType
@@ -121,14 +121,17 @@ class RunTracker:
         self._tool_started[f"guardrail-{stage}"] = self._clock()
         return {"type": "guardrail_start", "stage": stage, "t_ms": self.elapsed_ms()}
 
-    def guardrail_end(self, stage: str, blocked: bool, usage: dict[str, int]) -> Event:
+    def guardrail_end(self, stage: str, blocked: bool, usage: dict[str, int],
+                      rail: str | None = None, rails: Sequence[str] = (),
+                      reason: str | None = None) -> Event:
         """Adds the check's tokens to the run's totals, but not to its LLM calls, which
         count toward the harness's step limit."""
         usage = {k: int(usage.get(k) or 0) for k in USAGE_FIELDS}
         for k, v in usage.items():
             self.totals[k] += v
         started = self._tool_started.pop(f"guardrail-{stage}", self._clock())
-        return {"type": "guardrail_end", "stage": stage, "blocked": blocked, "usage": usage,
+        return {"type": "guardrail_end", "stage": stage, "blocked": blocked, "rail": rail,
+                "rails": list(rails), "reason": reason, "usage": usage,
                 "duration_ms": round((self._clock() - started) * 1000),
                 "t_ms": self.elapsed_ms()}
 

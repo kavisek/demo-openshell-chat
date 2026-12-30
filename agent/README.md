@@ -112,7 +112,7 @@ with a `type`:
 | `tool_start` | `id`, `name`, `input`, `t_ms` |
 | `tool_end` | `id`, `name`, `output`, `duration_ms`, `t_ms` |
 | `guardrail_start` | `stage` (`input` or `output`), `t_ms` |
-| `guardrail_end` | `stage`, `blocked`, `usage`, `duration_ms`, `t_ms` |
+| `guardrail_end` | `stage`, `blocked`, `rail` (the rail that blocked, or `null`), `reason` (the rule that the model says was broken, or `null`), `rails` (the rails set up for the stage), `usage`, `duration_ms`, `t_ms` |
 | `final` or `error` | `content` or `detail`, plus `usage`, `llm_calls`, `tool_calls`, `duration_ms` |
 
 `usage` has `prompt_tokens`, `completion_tokens`, `cached_tokens`,

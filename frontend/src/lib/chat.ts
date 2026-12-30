@@ -46,6 +46,12 @@ export type GuardrailCheck = {
   stage: "input" | "output";
   startedMs: number;
   blocked?: boolean;
+  // The rail that blocked. Missing on turns saved before the agent reported it.
+  rail?: string | null;
+  // The rule the model says was broken, such as "Prompt injection".
+  reason?: string | null;
+  // The rails set up for this stage.
+  rails?: string[];
   usage?: Usage;
   durationMs?: number;
 };
@@ -171,6 +177,9 @@ export type AgentEvent =
       type: "guardrail_end";
       stage: "input" | "output";
       blocked: boolean;
+      rail?: string | null;
+      reason?: string | null;
+      rails?: string[];
       usage: Usage;
       duration_ms: number;
       t_ms: number;
@@ -367,7 +376,15 @@ export function applyEvent(message: Message, event: AgentEvent): Message {
           ...trace,
           guardrails: trace.guardrails?.map((g) =>
             g.stage === event.stage
-              ? { ...g, blocked: event.blocked, usage: event.usage, durationMs: event.duration_ms }
+              ? {
+                  ...g,
+                  blocked: event.blocked,
+                  rail: event.rail,
+                  reason: event.reason,
+                  rails: event.rails,
+                  usage: event.usage,
+                  durationMs: event.duration_ms,
+                }
               : g,
           ),
         },
