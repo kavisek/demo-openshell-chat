@@ -135,12 +135,14 @@ test_sandbox:
 # The gateway's credential-storage key-encryption key. Created once and never
 # replaced: a new key makes every stored provider credential unreadable. It stays
 # out of git; the openshell app references it through existingSecret.
+# The value is 32 random bytes as base64 text, as in the chart. It uses stringData, not
+# data: the pod reads it from an environment variable, which can't hold raw bytes.
 openshell_kek: kind_create
 	@kubectl --context $(KCTX) get namespace openshell >/dev/null 2>&1 || \
 	  kubectl --context $(KCTX) create namespace openshell
 	@if kubectl --context $(KCTX) -n openshell get secret openshell-kek >/dev/null 2>&1; then \
 	  echo "Secret openshell/openshell-kek already exists; leaving it unchanged."; else \
-	  printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: openshell-kek\n  namespace: openshell\ntype: Opaque\ndata:\n  key-encryption-key: %s\n' \
+	  printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: openshell-kek\n  namespace: openshell\ntype: Opaque\nstringData:\n  key-encryption-key: %s\n' \
 	    "$$(openssl rand -base64 32)" | kubectl --context $(KCTX) create -f -; fi
 
 # The chat agent's Crusoe Managed Inference key, read from .env and stored as Secret
