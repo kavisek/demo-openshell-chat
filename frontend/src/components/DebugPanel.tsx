@@ -19,8 +19,9 @@ import {
   tokensPerSecond,
   type Usage,
 } from "@/lib/chat";
+import { LatencyTab } from "@/components/LatencyTab";
 
-export type Tab = "debug" | "thinking" | "tokens";
+export type Tab = "debug" | "latency" | "thinking" | "tokens";
 
 export type ToolInfo = { name: string; description: string };
 
@@ -59,6 +60,7 @@ export type SandboxStatus = { name: string; phase: string } | null | undefined;
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "debug", label: "Debug" },
+  { id: "latency", label: "Latency" },
   { id: "thinking", label: "Thinking" },
   { id: "tokens", label: "Tokens" },
 ];
@@ -121,6 +123,7 @@ export function DebugPanel(props: {
       </div>
       <div className="debug-body">
         {tab === "debug" && <DebugTab message={message} info={info} sandbox={sandbox} chatId={chat?.id} />}
+        {tab === "latency" && <LatencyTab message={message} />}
         {tab === "thinking" && <ThinkingTab calls={trace?.calls ?? []} running={trace?.status === "running"} />}
         {tab === "tokens" && <TokensTab chat={chat} message={message} />}
       </div>

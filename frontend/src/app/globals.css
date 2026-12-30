@@ -12,7 +12,9 @@
   --user-fg: #ffffff;
   --llm: #2563eb;
   --tool: #c2410c;
-  --guard: #7c3aed;
+  --guard: #0d9488;
+  /* Text on the --llm and --tool fills. --guard needs dark text in both themes. */
+  --on-mark: #ffffff;
   --ok: #16a34a;
   --bad: #dc2626;
   --idle: #a1a1aa;
@@ -32,9 +34,10 @@
   --border: #2e2e35;
   --user: #ececf1;
   --user-fg: #121214;
-  --llm: #60a5fa;
-  --tool: #fb923c;
-  --guard: #a78bfa;
+  --llm: #3b82f6;
+  --tool: #ea580c;
+  --guard: #0d9488;
+  --on-mark: #121214;
   --ok: #4ade80;
   --bad: #f87171;
   --idle: #52525b;
@@ -323,10 +326,10 @@ pre { font-family: var(--mono); font-size: 12px; margin: 0; white-space: pre-wra
 .event.error { display: block; color: var(--bad); font-family: var(--mono); font-size: 12px; }
 .event-t { font-family: var(--mono); font-size: 11px; color: var(--muted); padding-top: 2px; }
 .event-main { min-width: 0; }
-.badge { font-size: 10px; font-weight: 700; text-align: center; padding: 2px 0; border-radius: 4px; color: #fff; }
+.badge { font-size: 10px; font-weight: 700; text-align: center; padding: 2px 0; border-radius: 4px; color: var(--on-mark); }
 .badge.llm { background: var(--llm); }
 .badge.tool { background: var(--tool); }
-.badge.guard { background: var(--guard); }
+.badge.guard { background: var(--guard); color: #121214; }
 .cmd { margin-top: 4px; padding: 6px 8px; background: var(--card); border: 1px solid var(--border); border-radius: 6px; }
 .out { margin-top: 4px; padding: 6px 8px; background: var(--bg); border-radius: 6px; max-height: 180px; overflow: auto; }
 .out.err { color: var(--bad); }
@@ -349,10 +352,10 @@ details summary { cursor: pointer; margin-top: 4px; }
 .stat { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
 .stat-label { font-size: 11px; color: var(--muted); }
 .stat-value { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.tokens table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
-.tokens th, .tokens td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--border); }
+.tokens table, .latency table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.tokens th, .tokens td, .latency th, .latency td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--border); }
 .tokens th { color: var(--muted); font-weight: 500; }
-.tokens .num { text-align: right; }
+.tokens .num, .latency .num { text-align: right; }
 .bars { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
 .bar-row { display: grid; grid-template-columns: 52px 1fr 60px; gap: 8px; align-items: center; font-size: 12px; }
 .bar-row.selected .bar-label { font-weight: 700; }
@@ -364,6 +367,36 @@ details summary { cursor: pointer; margin-top: 4px; }
 .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
 .swatch.in { background: var(--in); }
 .swatch.out { background: var(--out); }
+.swatch.llm { background: var(--llm); }
+.swatch.tool { background: var(--tool); }
+.swatch.guard { background: var(--guard); }
+
+/* Latency: a flame graph of the turn, with time from left to right. */
+.latency { display: flex; flex-direction: column; gap: 8px; }
+.latency-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; font-size: 12px; }
+.latency td.nested { padding-left: 20px; }
+.latency tr.trip td { font-weight: 600; }
+.latency tbody tr.active { background: var(--card); }
+.flame { position: relative; flex: none; }
+.flame-tick { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--border); font-size: 10px; color: var(--muted); }
+.flame-tick span { position: absolute; left: 4px; white-space: nowrap; }
+.flame-tick.last span { left: auto; right: 4px; }
+/* The right border is the gap between neighbors. */
+.flame-bar {
+  position: absolute; height: 22px; min-width: 3px; padding: 0; overflow: hidden;
+  border: 0; border-right: 1px solid var(--panel); border-radius: 3px;
+  font-size: 11px; line-height: 22px; text-align: left; white-space: nowrap; cursor: default;
+  color: var(--on-mark); container-type: inline-size;
+}
+.flame-bar span { display: block; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; }
+/* Too narrow for a readable label: the table and the line above the graph name it. */
+@container (max-width: 44px) { .flame-bar span { display: none; } }
+.flame-bar.group { background: var(--border); color: var(--fg); }
+.flame-bar.llm { background: var(--llm); }
+.flame-bar.tool { background: var(--tool); }
+.flame-bar.guard { background: var(--guard); color: #121214; }
+.flame-bar.open { opacity: 0.65; }
+.flame-bar.active, .flame-bar:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; z-index: 1; }
 
 /* Composer: each panel's parameters, then the message box. */
 .composer { display: flex; flex-direction: column; gap: 8px; padding: 8px 20px 14px; border-top: 1px solid var(--border); }

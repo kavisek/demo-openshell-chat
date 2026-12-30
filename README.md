@@ -370,10 +370,15 @@ Open http://localhost:9000. The bar at the top has two tabs: **Chat**, and
 - **Conversation:** replies stream in as the model writes them. Each reply
   shows its tool calls, tokens, estimated cost, and duration. Click a reply to
   show its run in the debug panel.
-- **Debug panel:** drag the divider above it to resize it. It has three tabs:
+- **Debug panel:** drag the divider above it to resize it. It has four tabs:
   - **Debug:** a timeline of the turn's LLM calls and tool calls, with each
     command, its exit code, and its output. It also shows the chat's sandbox
     and whether Crusoe and the OpenShell gateway are reachable.
+  - **Latency:** a flame graph of where the turn's time went. The top bar is the
+    whole turn. Below it is each trip, which is one LLM call and the tools that
+    it runs, and then the steps in each trip and the Guardrails checks. Hold the
+    pointer over a bar to see its latency, its share of the turn, and when it
+    started. The table lists the same numbers, and the time between steps.
   - **Thinking:** the model's thinking trace for each LLM call, as it streams.
   - **Tokens:** tokens in, tokens out, cached tokens, thinking tokens,
     estimated cost, and output speed for each LLM call, for the turn, and for

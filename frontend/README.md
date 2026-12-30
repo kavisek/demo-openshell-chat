@@ -8,9 +8,10 @@ A Next.js chat manager for the chat agent in `agent/`:
   in Redis. If the database is unavailable, the app keeps chats in the browser's
   local storage.
 - The conversation, with replies that stream in as the model writes them.
-- A resizable debug panel with three tabs: **Debug** (the run's LLM calls and
-  OpenShell tool calls), **Thinking** (the model's thinking trace), and
-  **Tokens** (token usage per call, per turn, and per chat).
+- A resizable debug panel with four tabs: **Debug** (the run's LLM calls and
+  OpenShell tool calls), **Latency** (a flame graph of the turn), **Thinking**
+  (the model's thinking trace), and **Tokens** (token usage per call, per turn,
+  and per chat).
 
 The API routes in `src/app/api/` call the agent from the server:
 

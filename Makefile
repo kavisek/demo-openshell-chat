@@ -20,7 +20,7 @@
 BACKEND_IMAGE  := inference-server
 BACKEND_TAG    ?= 0.1.3
 FRONTEND_IMAGE := frontend
-FRONTEND_TAG   ?= 0.4.5
+FRONTEND_TAG   ?= 0.4.6
 AGENT_IMAGE    := chat-agent
 AGENT_TAG      ?= 0.4.8
 SANDBOX_IMAGE  := openshell-sandbox
