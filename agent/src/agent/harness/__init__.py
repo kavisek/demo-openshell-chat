@@ -8,6 +8,8 @@ The package is split by role, and composed rather than inherited:
   Inference.
 - `nat`, `deep_agents`, `adk`: one adapter per harness. Each takes its drivers in its
   constructor, and turns its framework's event stream into `RunTracker` events.
+- `guardrails`: checks a turn's message and answer with NeMo Guardrails, around any
+  harness.
 - `orchestrator`: `HarnessRunner` holds the adapters, streams one turn's events, and
   owns the run's lifecycle. `build_runner` is the composition root that wires the
   real drivers from `Settings`.

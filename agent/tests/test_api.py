@@ -178,3 +178,9 @@ def test_info_flags_a_missing_crusoe_key(fake_client: FakeSandboxClient) -> None
         llm = c.get("/v1/info").json()["llm"]
     assert llm == {"provider": "crusoe", "url": "https://crusoe.invalid/v1", "ok": False,
                    "detail": "CRUSOE_API_KEY is not set"}
+
+
+def test_guardrails_need_a_crusoe_model(client: TestClient) -> None:
+    assert client.get("/v1/info").json()["guardrails"] == {"available": False}
+    response = client.post("/v1/chat", json={**BODY, "params": {"guardrails": True}})
+    assert response.status_code == 422 and "Guardrails" in response.json()["detail"]

@@ -169,6 +169,7 @@ def create_app(
         return {"model": _llm_config(sessions)["model"], "framework": "NeMo Agent Toolkit",
                 "llm": llm, "openshell": gateway,
                 "harnesses": request.app.state.runner.describe(),
+                "guardrails": {"available": request.app.state.runner.has_guardrails},
                 "storage": await storage_status(*_storage(request)),
                 "params": RunParams().model_dump()}
 
@@ -177,6 +178,8 @@ def create_app(
         runner: HarnessRunner = request.app.state.runner
         if body.harness not in runner:
             raise HTTPException(422, f"The {body.harness} harness needs a Crusoe model.")
+        if body.params.guardrails and not runner.has_guardrails:
+            raise HTTPException(422, "Guardrails need a Crusoe model and API key.")
         turn = Turn(chat_id=body.chat_id, messages=[m.model_dump() for m in body.messages],
                     params=body.params)
         events = runner.stream(body.harness, turn, _llm_config(request.app.state.sessions))

@@ -7,6 +7,7 @@ import {
   chatUsage,
   costUsd,
   formatUsd,
+  type GuardrailCheck,
   type LlmCall,
   type Message,
   parseToolOutput,
@@ -40,6 +41,7 @@ export type AgentInfo = {
     redis?: { ok?: boolean | null; detail?: string };
   };
   framework?: string;
+  guardrails?: { available?: boolean };
   llm?: {
     provider?: string;
     url?: string;
@@ -67,7 +69,7 @@ const secs = (ms: number | undefined) => (ms === undefined ? "-" : `${(ms / 1000
 /** A run's parameters in one line, such as "temp 0.2 · max auto · thinking on · 8 steps". */
 export function describeParams(p: RunParams, harness?: string): string {
   const steps = harness === "nat" ? "steps from workflow.yml" : `${p.max_steps} steps`;
-  return `temp ${p.temperature} · max ${p.max_tokens ?? "auto"} · thinking ${p.thinking ? "on" : "off"} · ${steps}`;
+  return `temp ${p.temperature} · max ${p.max_tokens ?? "auto"} · thinking ${p.thinking ? "on" : "off"} · ${steps}${p.guardrails ? " · guardrails on" : ""}`;
 }
 
 function commandOf(input: unknown): string {
@@ -133,9 +135,10 @@ function StatusDot({ status }: { status: string }) {
 function DebugTab(props: { message?: Message; info: AgentInfo | null; sandbox: SandboxStatus; chatId?: string }) {
   const { message, info, sandbox, chatId } = props;
   const trace = message?.trace;
-  const timeline: ({ kind: "llm"; at: number; call: LlmCall } | { kind: "tool"; at: number; tool: ToolRun })[] = [
+  const timeline: ({ kind: "llm"; at: number; call: LlmCall } | { kind: "tool"; at: number; tool: ToolRun } | { kind: "guard"; at: number; check: GuardrailCheck })[] = [
     ...(trace?.calls ?? []).map((call) => ({ kind: "llm" as const, at: call.startedMs, call })),
     ...(trace?.tools ?? []).map((tool) => ({ kind: "tool" as const, at: tool.startedMs, tool })),
+    ...(trace?.guardrails ?? []).map((check) => ({ kind: "guard" as const, at: check.startedMs, check })),
   ].sort((a, b) => a.at - b.at);
 
   return (
@@ -167,8 +170,10 @@ function DebugTab(props: { message?: Message; info: AgentInfo | null; sandbox: S
                 ))}
               </div>
             </div>
-          ) : (
+          ) : item.kind === "tool" ? (
             <ToolEvent key={item.tool.id} tool={item.tool} />
+          ) : (
+            <GuardrailEvent key={`guard-${item.check.stage}`} check={item.check} running={trace?.status === "running"} />
           ),
         )}
         {trace?.error && <div className="event error">{trace.error}</div>}
@@ -220,6 +225,26 @@ function DebugTab(props: { message?: Message; info: AgentInfo | null; sandbox: S
 function Health({ ok, label }: { ok?: boolean; label?: string | false }) {
   if (ok === undefined) return <span className="muted">-</span>;
   return <span className={ok ? "health ok" : "health down"}>{ok ? label || "up" : "unreachable"}</span>;
+}
+
+function GuardrailEvent({ check, running }: { check: GuardrailCheck; running: boolean }) {
+  const verdict = check.blocked === undefined ? (running ? "checking..." : "not finished") : check.blocked ? "blocked" : "passed";
+  return (
+    <div className="event">
+      <span className="event-t">+{secs(check.startedMs)}</span>
+      <span className="badge guard">GUARD</span>
+      <div className="event-main">
+        {check.stage === "input" ? "Message check" : "Answer check"}{" "}
+        <span className={check.blocked ? "exit-bad" : "muted"}>· {verdict}</span>
+        {check.durationMs !== undefined && (
+          <span className="muted">
+            {" "}
+            · {secs(check.durationMs)} · {fmt(check.usage?.prompt_tokens)} in / {fmt(check.usage?.completion_tokens)} out
+          </span>
+        )}
+      </div>
+    </div>
+  );
 }
 
 function ToolEvent({ tool }: { tool: ToolRun }) {
@@ -362,6 +387,18 @@ function TokensTab({ chat, message }: { chat?: Thread; message?: Message }) {
                 </tr>
               );
             })}
+            {trace?.guardrails?.map((g) => (
+              <tr key={g.stage}>
+                <td>Guardrails: {g.stage}</td>
+                <td className="num">{fmt(g.usage?.prompt_tokens)}</td>
+                <td className="num">{fmt(g.usage?.completion_tokens)}</td>
+                <td className="num">{fmt(g.usage?.cached_tokens)}</td>
+                <td className="num">{fmt(g.usage?.total_tokens)}</td>
+                <td className="num">{formatUsd(costUsd(g.usage, trace.pricing))}</td>
+                <td className="num">{secs(g.durationMs)}</td>
+                <td className="num">-</td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>

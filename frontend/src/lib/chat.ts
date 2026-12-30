@@ -41,6 +41,15 @@ export type ToolRun = {
   durationMs?: number;
 };
 
+/** One NeMo Guardrails check. `blocked` is undefined while it runs. */
+export type GuardrailCheck = {
+  stage: "input" | "output";
+  startedMs: number;
+  blocked?: boolean;
+  usage?: Usage;
+  durationMs?: number;
+};
+
 export type Trace = {
   runId?: string;
   model?: string;
@@ -50,6 +59,8 @@ export type Trace = {
   status: "running" | "done" | "error" | "stopped";
   calls: LlmCall[];
   tools: ToolRun[];
+  // Only on turns that ran with guardrails on.
+  guardrails?: GuardrailCheck[];
   usage?: Usage;
   durationMs?: number;
   error?: string;
@@ -81,9 +92,17 @@ export type RunParams = {
   max_tokens: number | null;
   thinking: boolean;
   max_steps: number;
+  // Missing on panels saved before Guardrails, which means off.
+  guardrails?: boolean;
 };
 
-export const DEFAULT_PARAMS: RunParams = { temperature: 0.2, max_tokens: null, thinking: true, max_steps: 8 };
+export const DEFAULT_PARAMS: RunParams = {
+  temperature: 0.2,
+  max_tokens: null,
+  thinking: true,
+  max_steps: 8,
+  guardrails: false,
+};
 
 /** One side of the split screen: its own harness, parameters, messages, and sandbox. */
 export type Panel = {
@@ -147,6 +166,15 @@ export type AgentEvent =
     }
   | { type: "tool_start"; id: string; name: string; input: unknown; t_ms: number }
   | { type: "tool_end"; id: string; name: string; output: string; duration_ms: number; t_ms: number }
+  | { type: "guardrail_start"; stage: "input" | "output"; t_ms: number }
+  | {
+      type: "guardrail_end";
+      stage: "input" | "output";
+      blocked: boolean;
+      usage: Usage;
+      duration_ms: number;
+      t_ms: number;
+    }
   | { type: "final"; content: string; usage: Usage; duration_ms: number }
   | { type: "error"; detail: string; usage: Usage; duration_ms: number };
 
@@ -253,6 +281,19 @@ function updateCall(trace: Trace, call: number, fn: (c: LlmCall) => LlmCall): Tr
   return { ...trace, calls: trace.calls.map((c) => (c.call === call ? fn(c) : c)) };
 }
 
+/**
+ * The conversation to send with the next turn. It leaves out turns that Guardrails
+ * blocked, and turns whose message check never finished: the input check reads only the
+ * newest message, so those would otherwise reach the model as history.
+ */
+export function historyFor(messages: Message[]): { role: Message["role"]; content: string }[] {
+  const blocked = (m: Message | undefined) =>
+    m?.trace?.guardrails?.some((g) => g.blocked || (g.stage === "input" && g.blocked === undefined)) ?? false;
+  return messages
+    .filter((m, i) => m.content.trim() && !blocked(m) && !(m.role === "user" && blocked(messages[i + 1])))
+    .map((m) => ({ role: m.role, content: m.content }));
+}
+
 /** Folds one agent event into an assistant message (its content and trace). */
 export function applyEvent(message: Message, event: AgentEvent): Message {
   const trace = message.trace ?? emptyTrace();
@@ -308,6 +349,26 @@ export function applyEvent(message: Message, event: AgentEvent): Message {
           ...trace,
           tools: trace.tools.map((t) =>
             t.id === event.id ? { ...t, output: event.output, durationMs: event.duration_ms } : t,
+          ),
+        },
+      };
+    case "guardrail_start":
+      return {
+        ...message,
+        trace: {
+          ...trace,
+          guardrails: [...(trace.guardrails ?? []), { stage: event.stage, startedMs: event.t_ms }],
+        },
+      };
+    case "guardrail_end":
+      return {
+        ...message,
+        trace: {
+          ...trace,
+          guardrails: trace.guardrails?.map((g) =>
+            g.stage === event.stage
+              ? { ...g, blocked: event.blocked, usage: event.usage, durationMs: event.duration_ms }
+              : g,
           ),
         },
       };

@@ -36,7 +36,7 @@ class NatHarness:
         try:
             return await self._run(turn, tracker, emit)
         finally:
-            # Later calls in this task have their own settings.
+            # Later calls in this task, such as a guardrail check, have their own settings.
             REQUEST_PARAMS.reset(token)
 
     async def _run(self, turn: Turn, tracker: RunTracker, emit: Emit) -> str:

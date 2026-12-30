@@ -49,6 +49,7 @@ repository's committed files, served by an in-cluster git server.
   - [Other Makefile Targets](#other-makefile-targets)
 - [Use the Chat App](#use-the-chat-app)
   - [Compare Agent Harnesses](#compare-agent-harnesses)
+  - [Check Messages and Answers with Guardrails](#check-messages-and-answers-with-guardrails)
   - [Search Wikipedia from the Sandbox](#search-wikipedia-from-the-sandbox)
   - [View the Supervisor Policies](#view-the-supervisor-policies)
   - [Example: A Tool Call](#example-a-tool-call)
@@ -349,7 +350,8 @@ Open http://localhost:9000. The bar at the top has two tabs: **Chat**, and
   out**), whether the model thinks first, and the cap on LLM calls in one turn
   (**Steps**). They apply from the panel's next turn. If a turn reaches the
   Steps limit before the model answers, the reply says so, rather than ending
-  empty.
+  empty. **Guardrails** turns on
+  [NeMo Guardrails checks](#check-messages-and-answers-with-guardrails).
 - **Message box:** **Both** sends your message to both panels at once, so you
   can compare them on the same prompt. **Left** or **Right** sends it to one
   panel. Press Enter to send, and Shift+Enter for a new line. To list the
@@ -406,6 +408,42 @@ Keep the following differences in mind:
   others) work on its in-memory filesystem for the turn, because its sandbox
   file tools need `python3`, which the sandbox image doesn't include. Files it
   creates with `shell` persist in the sandbox, as they do for every harness.
+
+### Check Messages and Answers with Guardrails
+
+Each panel has a **Guardrails** setting, which is off by default. When it's on,
+[NeMo Guardrails](https://docs.nvidia.com/nemo/guardrails/latest/) checks the
+panel's turns, whichever harness it runs:
+
+1. Before the run, it checks your message. If the message is blocked, the agent
+   never sees it.
+1. After the run, it checks the answer. If the answer is blocked, you see a
+   refusal instead.
+
+The checks appear in the **Debug** tab with the badge `GUARD`, and their tokens
+in the **Tokens** tab. To compare a harness with and without guardrails, run it
+in both panels, and turn on **Guardrails** in one.
+
+Keep the following in mind:
+
+- **Streaming:** the answer and the model's thinking appear all at once, after
+  the answer passes. Tool calls still appear as they happen.
+- **Cost:** each check is one extra call to the same model.
+- **Failures:** if a check can't run, the turn stops with an error. If a run
+  fails, the error's details are only in the agent's log, because they can quote
+  an unchecked answer.
+- **History:** the app leaves blocked turns out of the conversation it sends
+  next. Turns from before you turned on **Guardrails** aren't checked again.
+- **Scope:** the checks don't cover tool calls or their output. OpenShell's
+  sandbox and network policy limit what those can do.
+
+To change what's blocked, edit the prompts in `agent/guardrails.yml`, and then
+[deploy the change](#deploy-a-code-change). The model makes the decision, so it
+can be wrong in both directions.
+
+> **Note:** NeMo Guardrails reports usage statistics to NVIDIA by default. The
+> agent turns this off. To turn it on, set `NEMO_GUARDRAILS_NO_USAGE_STATS` to
+> `0`.
 
 ### Search Wikipedia from the Sandbox
 

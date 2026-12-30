@@ -20,10 +20,11 @@ composition:
 
 | Module | Role |
 |---|---|
-| `base.py` | The `Harness` interface, the `Turn` a harness runs, and `RunParams` (temperature, output cap, thinking, and step limit). |
+| `base.py` | The `Harness` interface, the `Turn` a harness runs, and `RunParams` (temperature, output cap, thinking, step limit, and guardrails). |
 | `drivers.py` | The only harness code that talks to outside systems. `SandboxShell` runs a command in a chat's OpenShell sandbox, and searches Wikipedia from it with `curl`. `CrusoeModel` builds a LangChain, LiteLLM, or Strands client for Crusoe with a turn's parameters. |
 | `nat.py`, `deep_agents.py`, `adk.py`, `strands.py` | One adapter per harness. Each takes its drivers in its constructor, runs a turn, and turns its framework's events into `RunTracker` events. |
 | `orchestrator.py` | `HarnessRunner` picks the adapter, streams the turn's events, and cancels the run if the client disconnects. `build_runner` is the composition root, which wires the real drivers from `Settings`. |
+| `guardrails.py` | `NemoGuard` checks a turn's message and answer with NeMo Guardrails, using the policy in `guardrails.yml`. `HarnessRunner` calls it, so it works for every harness. |
 | `prompts.py` | The system prompt, the tool descriptions, and the tool list (for `/tool`) that every harness shares. Every harness has two tools: `shell` and `web_search`. |
 
 `create_app` in `src/agent/main.py` takes the workflow loader, the sandbox
@@ -51,7 +52,7 @@ The rest of the service:
 - `workflow.yml` defines the NAT workflow: a `crusoe` LLM, an `openshell_shell`
   tool, and NAT's `tool_calling_agent`. It also defines a `local` Ollama LLM;
   to use it instead, set the workflow's `llm_name` to `local`.
-- `src/agent/plugins.py` registers three custom NAT components:
+- `src/agent/plugins.py` registers four custom NAT components:
   - `crusoe`: a `ChatOpenAI` subclass (`src/agent/crusoe.py`) for Crusoe's
     OpenAI-compatible API. It sends `thinking: {"type": "enabled"}`, and keeps
     the model's thinking, which Crusoe streams as `delta.reasoning` or
@@ -59,6 +60,7 @@ The rest of the service:
   - `ollama`: a LangChain `ChatOllama` client, which keeps Ollama's thinking.
   - `openshell_shell`: runs a bash command in the current chat's sandbox
     through the OpenShell Python SDK, over mTLS.
+  - `openshell_web_search`: searches Wikipedia from the current chat's sandbox.
 - `src/agent/sandboxes.py` maps each chat ID to one sandbox, named `chat-<chat ID>`.
   OpenShell caps sandbox names at 19 characters, so a chat ID has at most 14.
   The first tool call in a chat creates the sandbox, and later calls reuse it,
@@ -95,6 +97,7 @@ In the `POST /v1/chat` body, `harness` is `nat` (the default), `deepagents`, or
 | `max_tokens` | `null` | The cap on output tokens per LLM call, from 64 to 32768. `null` means no cap. |
 | `thinking` | `true` | Sends `thinking: {"type": "enabled"}` to Crusoe. |
 | `max_steps` | `8` | The cap on LLM calls in one turn, from 1 to 25. NAT ignores it. |
+| `guardrails` | `false` | Checks the message and the answer with NeMo Guardrails. Returns `422` if the workflow's LLM isn't the `crusoe` one, or has no API key. |
 
 `POST /v1/chat` streams `text/event-stream`. Each `data:` line is a JSON object
 with a `type`:
@@ -108,10 +111,16 @@ with a `type`:
 | `llm_end` | `call`, `usage`, `duration_ms`, `tool_calls`, `t_ms` |
 | `tool_start` | `id`, `name`, `input`, `t_ms` |
 | `tool_end` | `id`, `name`, `output`, `duration_ms`, `t_ms` |
+| `guardrail_start` | `stage` (`input` or `output`), `t_ms` |
+| `guardrail_end` | `stage`, `blocked`, `usage`, `duration_ms`, `t_ms` |
 | `final` or `error` | `content` or `detail`, plus `usage`, `llm_calls`, `tool_calls`, `duration_ms` |
 
 `usage` has `prompt_tokens`, `completion_tokens`, `cached_tokens`,
 `reasoning_tokens`, and `total_tokens`, as reported by the model's API.
+
+With `guardrails` on, there are no `token` events, and the `thinking` events come
+after the answer passes its check. A blocked turn ends with a `final` event that
+holds a refusal. The checks' tokens count in `usage`, but not in `llm_calls`.
 
 ## Configuration
 
@@ -122,6 +131,7 @@ with a `type`:
 | `CRUSOE_BASE_URL` | `https://api.inference.crusoecloud.com/v1` | The Crusoe API base URL. |
 | `OLLAMA_MODEL` | `gemma4:e4b-mlx` | The `local` LLM's Ollama model tag. |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | The `local` LLM's Ollama server. |
+| `GUARDRAILS_FILE` | `guardrails.yml` | The NeMo Guardrails policy. |
 | `OPENSHELL_ENDPOINT` | `127.0.0.1:9004` | The gateway's gRPC address. |
 | `OPENSHELL_MTLS_DIR` | `~/.config/openshell/gateways/demo-openshell/mtls` | Holds `ca.crt`, `tls.crt`, and `tls.key`. |
 | `OPENSHELL_WORKSPACE` | `default` | The OpenShell workspace for sandboxes. |

@@ -22,6 +22,7 @@ import {
   emptyTrace,
   formatUsd,
   hasMessages,
+  historyFor,
   migrateChat,
   newChat,
   newId,
@@ -236,6 +237,18 @@ describe("applyEvent", () => {
     assert.equal(trace.durationMs, 150);
   });
 
+  test("records each guardrail check", () => {
+    const message = fold([
+      { type: "guardrail_start", stage: "input", t_ms: 0 },
+      { type: "guardrail_end", stage: "input", blocked: false, usage: usage(10, 1), duration_ms: 5, t_ms: 5 },
+      { type: "guardrail_start", stage: "output", t_ms: 20 },
+    ]);
+    assert.deepEqual(message.trace!.guardrails, [
+      { stage: "input", startedMs: 0, blocked: false, usage: usage(10, 1), durationMs: 5 },
+      { stage: "output", startedMs: 20 },
+    ]);
+  });
+
   test("drops the preamble when the model asks for a tool", () => {
     const message = fold([
       { type: "llm_start", call: 1, model: "m", t_ms: 0 },
@@ -301,5 +314,32 @@ describe("parseToolOutput", () => {
       stdout: "No results.",
       stderr: "",
     });
+  });
+});
+
+describe("historyFor", () => {
+  const user = (content: string): Message => ({ id: content, role: "user", content, createdAt: 0 });
+  const reply = (content: string, ...guardrails: { stage: "input" | "output"; blocked?: boolean }[]): Message => ({
+    ...assistant(),
+    content,
+    trace: { ...emptyTrace(), guardrails: guardrails.map((g) => ({ ...g, startedMs: 0 })) },
+  });
+  const sent = (messages: Message[]) => historyFor(messages).map((m) => m.content);
+
+  test("keeps turns that passed, and turns without guardrails", () => {
+    const passed = reply("a2", { stage: "input", blocked: false }, { stage: "output", blocked: false });
+    assert.deepEqual(sent([user("q1"), { ...assistant(), content: "a1" }, user("q2"), passed, user("q3")]), [
+      "q1", "a1", "q2", "a2", "q3",
+    ]);
+  });
+
+  test("drops both sides of a blocked turn", () => {
+    const input = reply("refused", { stage: "input", blocked: true });
+    const output = reply("refused", { stage: "input", blocked: false }, { stage: "output", blocked: true });
+    assert.deepEqual(sent([user("bad"), input, user("q"), output, user("next")]), ["next"]);
+  });
+
+  test("drops a message whose check never finished", () => {
+    assert.deepEqual(sent([user("unchecked"), reply("", { stage: "input" }), user("next")]), ["next"]);
   });
 });

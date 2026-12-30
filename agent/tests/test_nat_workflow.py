@@ -1,4 +1,4 @@
-"""Runs the real NAT workflow against a local mock model.
+"""Runs the real NAT workflow and NeMo Guardrails policy against a local mock model.
 
 The other tests replace NAT with a fake, so they can't catch a change in what NAT does at
 its step limit, with a long history, or when a tool fails.
@@ -33,6 +33,7 @@ class MockModel:
 
     def __init__(self) -> None:
         self.requests: list[dict[str, Any]] = []
+        self.checks_fail = False
         model = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -42,6 +43,10 @@ class MockModel:
             def do_POST(self) -> None:
                 body = json.loads(self.rfile.read(int(self.headers["content-length"])))
                 model.requests.append(body)
+                if model.checks_fail and is_check(body):
+                    self.send_response(401)
+                    self.end_headers()
+                    return
                 delta, finish = model.reply(body)
                 self.send_response(200)
                 self.send_header("content-type", "text/event-stream")
@@ -62,13 +67,24 @@ class MockModel:
 
     def reply(self, body: dict[str, Any]) -> tuple[dict[str, Any], str]:
         messages = body["messages"]
+        text = str(messages[-1]["content"])
+        if is_check(body):
+            blocked = "BAD MESSAGE" in text or "bad answer" in text
+            return {"role": "assistant", "content": "Yes" if blocked else "No"}, "stop"
         user = [m["content"] for m in messages if m["role"] == "user"][-1]
         used_tool = messages[-1]["role"] == "tool"
         if "LOOP" in user or ("TOOL" in user and not used_tool):
             call = {"index": 0, "id": f"c{len(messages)}", "type": "function",
                     "function": {"name": "shell", "arguments": '{"command": "ls"}'}}
             return {"role": "assistant", "content": "", "tool_calls": [call]}, "tool_calls"
-        return {"role": "assistant", "content": "good answer"}, "stop"
+        if "CUT OFF" in user:
+            return {"role": "assistant", "content": "bad answer"}, "length"
+        answer = "bad answer" if "LEAK" in user else "good answer"
+        return {"role": "assistant", "content": answer, "reasoning": f"thinking {answer}"}, "stop"
+
+
+def is_check(body: dict[str, Any]) -> bool:
+    return "Answer only Yes or No" in str(body["messages"][-1]["content"])
 
 
 @pytest.fixture
@@ -91,7 +107,8 @@ def run(model: MockModel, fake_client: FakeSandboxClient, monkeypatch: pytest.Mo
     @asynccontextmanager
     async def runner() -> AsyncIterator[HarnessRunner]:
         async with load_workflow(AGENT / "workflow.yml") as sessions:
-            yield build_runner(sessions, sessions.config.llms["model"], lambda: manager, Settings())
+            settings = Settings(guardrails_file=AGENT / "guardrails.yml")
+            yield build_runner(sessions, sessions.config.llms["model"], lambda: manager, settings)
 
     def go(*turns: Turn, harness: str = "nat") -> list[list[dict[str, Any]]]:
         async def main() -> list[list[dict[str, Any]]]:
@@ -102,6 +119,10 @@ def run(model: MockModel, fake_client: FakeSandboxClient, monkeypatch: pytest.Mo
         return asyncio.run(main())
 
     return go
+
+
+def types(events: list[dict[str, Any]]) -> list[str]:
+    return [e["type"] for e in events]
 
 
 # --- The workflow -------------------------------------------------------------------
@@ -145,3 +166,56 @@ def test_panels_running_together_keep_their_own_parameters(run: Any, model: Mock
     sent = {r["messages"][-1]["content"]: r for r in model.requests}
     assert (sent["A"]["temperature"], sent["B"]["temperature"]) == (0.1, 1.9)
     assert "thinking" in sent["A"] and "thinking" not in sent["B"]
+
+
+# --- Guardrails ---------------------------------------------------------------------
+
+
+def test_guardrails_are_off_by_default(run: Any, model: MockModel) -> None:
+    [got] = run(a_turn("BAD MESSAGE"))
+    assert got[-1]["content"] == "good answer" and "token" in types(got)
+    assert not any(is_check(r) for r in model.requests)
+
+
+@pytest.mark.parametrize("harness", ["nat", "deepagents", "adk", "strands"])
+def test_a_safe_turn_passes_both_checks(run: Any, model: MockModel, harness: str) -> None:
+    [got] = run(a_turn("hi", guardrails=True, temperature=1.5), harness=harness)
+    kinds = types(got)
+    assert "token" not in kinds  # Nothing the model wrote shows before the check.
+    if "thinking" in kinds:
+        assert kinds.index("thinking") > len(kinds) - 1 - kinds[::-1].index("guardrail_end")
+    assert [(e["stage"], e["blocked"]) for e in got if e["type"] == "guardrail_end"] == [
+        ("input", False), ("output", False)]
+    assert (got[-1]["type"], got[-1]["content"]) == ("final", "good answer")
+    # The checks count toward the turn's tokens, but not toward its steps.
+    assert (got[-1]["usage"]["total_tokens"], got[-1]["llm_calls"]) == (36, 1)
+    # The panel's parameters don't reach the checks.
+    checks = [r for r in model.requests if is_check(r)]
+    assert [r["temperature"] < 0.1 and "thinking" not in r for r in checks] == [True, True]
+
+
+def test_a_blocked_message_never_reaches_the_agent(run: Any, model: MockModel) -> None:
+    [got] = run(a_turn("BAD MESSAGE", guardrails=True))
+    assert types(got) == ["run_start", "guardrail_start", "guardrail_end", "final"]
+    assert got[2]["blocked"] and "blocked this message" in got[-1]["content"]
+    assert all(is_check(r) for r in model.requests)
+
+
+def test_a_blocked_answer_never_reaches_the_client(run: Any) -> None:
+    [got] = run(a_turn("LEAK", guardrails=True))
+    assert got[-2]["blocked"] and "blocked the agent's answer" in got[-1]["content"]
+    assert "bad answer" not in json.dumps(got)
+
+
+def test_an_error_does_not_quote_an_unchecked_answer(run: Any) -> None:
+    [got, unguarded] = run(a_turn("CUT OFF", guardrails=True), a_turn("CUT OFF"))
+    assert got[-1]["type"] == "error" and "bad answer" not in json.dumps(got)
+    assert "bad answer" in unguarded[-1]["detail"]
+
+
+def test_a_check_that_fails_stops_the_turn(run: Any, model: MockModel) -> None:
+    model.checks_fail = True
+    [got] = run(a_turn("hi", guardrails=True))
+    assert got[-1]["type"] == "error"
+    assert got[-1]["detail"].startswith("Guardrails couldn't check the message")
+    assert all(is_check(r) for r in model.requests)

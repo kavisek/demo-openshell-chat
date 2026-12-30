@@ -23,6 +23,8 @@ class RunParams(BaseModel):
     thinking: bool = Field(default=True, description="Ask the model to think first.")
     max_steps: int = Field(default=8, ge=1, le=25,
                            description="Cap on LLM calls in one run. Fixed for nat.")
+    guardrails: bool = Field(default=False, description="Check the message and the answer "
+                             "with NeMo Guardrails.")
 
 
 @dataclass(frozen=True)

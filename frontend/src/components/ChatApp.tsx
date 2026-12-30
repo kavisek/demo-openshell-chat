@@ -16,6 +16,7 @@ import {
   emptyTrace,
   formatUsd,
   hasMessages,
+  historyFor,
   type Harness,
   HARNESS_NAMES,
   type Message,
@@ -368,9 +369,7 @@ export default function ChatApp() {
       createdAt: now,
       trace: emptyTrace(info?.llm?.pricing ?? undefined, panel.harness, panel.params),
     };
-    const history = [...panel.messages, user]
-      .filter((m) => m.content.trim())
-      .map((m) => ({ role: m.role, content: m.content }));
+    const history = historyFor([...panel.messages, user]);
 
     updatePanel(chatId, panel.id, (p) => ({ ...p, messages: [...p.messages, user, reply] }));
     setSelected((all) => ({ ...all, [panel.id]: reply.id }));
@@ -640,6 +639,7 @@ export default function ChatApp() {
                   side={SIDES[i]}
                   panel={panel}
                   available={available}
+                  guardrailsAvailable={info?.guardrails?.available ?? false}
                   disabled={Boolean(running[panel.id])}
                   onChange={(change) => setPanelConfig(panel.id, change)}
                 />
@@ -771,10 +771,11 @@ function ParamsBar(props: {
   side: string;
   panel: Panel;
   available: Set<string>;
+  guardrailsAvailable: boolean;
   disabled: boolean;
   onChange: (change: { harness?: Harness; params?: Partial<RunParams> }) => void;
 }) {
-  const { side, panel, available, disabled, onChange } = props;
+  const { side, panel, available, guardrailsAvailable, disabled, onChange } = props;
   const p = panel.params;
   const nat = panel.harness === "nat";
   return (
@@ -816,6 +817,22 @@ function ParamsBar(props: {
       <label title="Ask the model to think before it answers">
         <input type="checkbox" checked={p.thinking} onChange={(e) => onChange({ params: { thinking: e.target.checked } })} />
         Thinking
+      </label>
+      <label
+        title={
+          guardrailsAvailable
+            ? "Check your message and the answer with NeMo Guardrails. Answers appear only after the check."
+            : "NeMo Guardrails needs a Crusoe model and API key"
+        }
+      >
+        <input
+          type="checkbox"
+          checked={p.guardrails ?? false}
+          // A panel that already has it on can still turn it off.
+          disabled={!guardrailsAvailable && !p.guardrails}
+          onChange={(e) => onChange({ params: { guardrails: e.target.checked } })}
+        />
+        Guardrails
       </label>
       <label title={nat ? "NeMo Agent Toolkit takes its step limit from workflow.yml" : "Cap on LLM calls in one turn"}>
         Steps
@@ -1001,11 +1018,14 @@ function PanelView(props: {
 function RunningHint({ message }: { message: Message }) {
   const trace = message.trace!;
   const tool = trace.tools.find((t) => t.output === undefined);
+  const checking = trace.guardrails?.find((g) => g.blocked === undefined);
   const thinking = trace.calls.length > 0 && trace.calls[trace.calls.length - 1].durationMs === undefined;
   return (
     <span className="muted running">
       <span className="spinner" />
-      {tool
+      {checking
+        ? `Checking the ${checking.stage === "input" ? "message" : "answer"} with Guardrails...`
+        : tool
         ? tool.name === "web_search"
           ? "Searching Wikipedia from the OpenShell sandbox..."
           : "Running a command in the OpenShell sandbox..."

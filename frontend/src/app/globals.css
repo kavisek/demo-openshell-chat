@@ -11,6 +11,7 @@
   --user-fg: #ffffff;
   --llm: #2563eb;
   --tool: #c2410c;
+  --guard: #7c3aed;
   --ok: #16a34a;
   --bad: #dc2626;
   --idle: #a1a1aa;
@@ -31,6 +32,7 @@
     --user-fg: #121214;
     --llm: #60a5fa;
     --tool: #fb923c;
+    --guard: #a78bfa;
     --ok: #4ade80;
     --bad: #f87171;
     --idle: #52525b;
@@ -312,6 +314,7 @@ pre { font-family: var(--mono); font-size: 12px; margin: 0; white-space: pre-wra
 .badge { font-size: 10px; font-weight: 700; text-align: center; padding: 2px 0; border-radius: 4px; color: #fff; }
 .badge.llm { background: var(--llm); }
 .badge.tool { background: var(--tool); }
+.badge.guard { background: var(--guard); }
 .cmd { margin-top: 4px; padding: 6px 8px; background: var(--card); border: 1px solid var(--border); border-radius: 6px; }
 .out { margin-top: 4px; padding: 6px 8px; background: var(--bg); border-radius: 6px; max-height: 180px; overflow: auto; }
 .out.err { color: var(--bad); }

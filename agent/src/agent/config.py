@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     # The NAT workflow: the LLM, the tools, and the agent. Reads the OLLAMA_* variables.
     workflow_file: Path = Path("workflow.yml")
 
+    # The NeMo Guardrails policy, for panels that turn Guardrails on.
+    guardrails_file: Path = Path("guardrails.yml")
+
     # OpenShell gateway (gRPC over mTLS) that runs the agent's tool calls.
     openshell_endpoint: str = "127.0.0.1:9004"
     openshell_mtls_dir: Path = _DEFAULT_MTLS_DIR

@@ -1,6 +1,6 @@
 [project]
 name = "chat-agent"
-version = "0.4.5"
+version = "0.4.6"
 license = "MIT"
 description = "NeMo Agent Toolkit chat agent that runs its tool calls in NVIDIA OpenShell sandboxes."
 readme = "README.md"
@@ -14,6 +14,7 @@ dependencies = [
     "httpx>=0.29.0",
     "langchain-ollama>=1.2.0",
     "litellm>=1.115.1",
+    "nemoguardrails>=0.25.0,<0.27",
     "nvidia-nat[langchain]==1.10.0",
     "openshell==0.1.14",
     "pydantic-settings>=2.16.4",
@@ -63,6 +64,11 @@ strict = true
 module = ["nat.*", "langchain_ollama.*", "langchain_core.*"]
 follow_untyped_imports = true
 disallow_any_unimported = false
+
+# NeMo Guardrails ships no type information.
+[[tool.mypy.overrides]]
+module = ["nemoguardrails.*"]
+ignore_missing_imports = true
 
 # NAT's registration decorators are untyped.
 [[tool.mypy.overrides]]
