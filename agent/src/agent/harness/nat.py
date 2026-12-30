@@ -9,7 +9,7 @@ from nat.data_models.intermediate_step import IntermediateStep
 
 from agent.crusoe import REQUEST_PARAMS
 from agent.events import RunTracker, StepTranslator
-from agent.harness.base import Emit, HarnessId, Turn
+from agent.harness.base import Emit, HarnessId, StepLimitReached, Turn
 from agent.harness.drivers import package_version
 from agent.harness.prompts import TOOLS
 
@@ -31,16 +31,36 @@ class NatHarness:
                 "tools": TOOLS}
 
     async def run(self, turn: Turn, tracker: RunTracker, emit: Emit) -> str:
-        REQUEST_PARAMS.set(turn.params.model_dump(  # type: ignore[arg-type]
+        token = REQUEST_PARAMS.set(turn.params.model_dump(  # type: ignore[arg-type]
             include={"temperature", "max_tokens", "thinking"}))
+        try:
+            return await self._run(turn, tracker, emit)
+        finally:
+            # Later calls in this task have their own settings.
+            REQUEST_PARAMS.reset(token)
+
+    async def _run(self, turn: Turn, tracker: RunTracker, emit: Emit) -> str:
         translator = StepTranslator(tracker)
+        # Whether the last LLM call asked for tools that haven't run.
+        waiting = False
         request = ChatRequest.model_validate({"messages": turn.messages})
         async with self._sessions.session(conversation_id=turn.chat_id) as session:
             async with session.run(request) as runner:
                 def on_step(step: IntermediateStep) -> None:
+                    nonlocal waiting
                     for event in translator.translate(step):
+                        if event["type"] == "llm_end":
+                            waiting = bool(event["tool_calls"])
+                        elif event["type"] == "tool_start":
+                            waiting = False
                         emit(event)
 
                 runner.context.intermediate_step_manager.subscribe(on_step)
                 answer: str = await runner.result(to_type=str)
+        if waiting:
+            # At max_iterations, NAT returns an apology as if it were the model's answer.
+            limit = getattr(self._sessions.config.workflow, "max_iterations", None)
+            raise StepLimitReached(
+                f"Stopped at the step limit ({limit} rounds of tool calls) before the model "
+                "answered. Raise max_iterations in workflow.yml, or ask a narrower question.")
         return answer

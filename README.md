@@ -394,7 +394,8 @@ Keep the following differences in mind:
 
 - **Steps:** NeMo Agent Toolkit builds its agent once, at startup, so it takes
   its step limit from `max_iterations` in `agent/workflow.yml`, and the panel's
-  **Steps** setting is turned off.
+  **Steps** setting is turned off. The limit of 8 counts rounds of tool calls,
+  so a turn can make 9 LLM calls.
 - **Max out:** when a reply reaches the cap, NeMo Agent Toolkit reports an
   error (`LLM output truncated`), while Deep Agents and Google ADK return the
   text so far.

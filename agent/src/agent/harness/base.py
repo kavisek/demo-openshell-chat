@@ -35,6 +35,10 @@ class Turn:
     params: RunParams
 
 
+class StepLimitReached(Exception):
+    """A run used all its steps before the model answered. The message is shown as is."""
+
+
 class Harness(Protocol):
     """An agent harness. `run` drives one turn, reports its progress through the
     tracker, and returns the final answer. It doesn't decide what's correct: errors

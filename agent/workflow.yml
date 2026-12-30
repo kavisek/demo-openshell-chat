@@ -34,7 +34,9 @@ workflow:
   llm_name: model
   tool_names: [shell, web_search]
   max_iterations: 8
-  max_history: 30
+  # NAT silently drops messages past this many. The other harnesses send the whole
+  # conversation, so keep this above any chat's length (a panel holds at most 2,000).
+  max_history: 10000
   system_prompt: |
     You are a helpful assistant running in a chat demo. You have two tools. `shell`
     runs bash commands in an isolated Linux sandbox that NVIDIA OpenShell runs as a

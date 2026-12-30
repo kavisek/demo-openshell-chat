@@ -10,7 +10,7 @@ from typing import Any
 from agent.config import Settings
 from agent.events import Event, RunTracker
 from agent.harness.adk import AdkHarness
-from agent.harness.base import Harness, Turn
+from agent.harness.base import Harness, StepLimitReached, Turn
 from agent.harness.deep_agents import DeepAgentsHarness
 from agent.harness.drivers import CrusoeModel, SandboxShell
 from agent.harness.nat import NatHarness
@@ -66,9 +66,12 @@ class HarnessRunner:
                 else:
                     emit({"type": "final", "content": answer, **tracker.summary()})
             except Exception as error:
-                detail = (step_limit_detail(turn.params.max_steps)
-                          if type(error).__name__ in _STEP_LIMIT_ERRORS
-                          else f"{type(error).__name__}: {error}")
+                if isinstance(error, StepLimitReached):
+                    detail = str(error)
+                elif type(error).__name__ in _STEP_LIMIT_ERRORS:
+                    detail = step_limit_detail(turn.params.max_steps)
+                else:
+                    detail = f"{type(error).__name__}: {error}"
                 emit({"type": "error", "detail": detail, **tracker.summary()})
             finally:
                 loop.call_soon_threadsafe(queue.put_nowait, None)

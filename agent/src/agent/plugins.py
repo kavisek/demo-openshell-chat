@@ -11,7 +11,8 @@ entry point in pyproject.toml does for the `nat` CLI.
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+import logging
+from collections.abc import AsyncIterator, Awaitable
 
 from nat.builder.builder import Builder
 from nat.builder.context import Context
@@ -32,6 +33,8 @@ from agent.crusoe import CRUSOE_BASE_URL
 from agent.harness.drivers import SandboxShell
 from agent.harness.prompts import SHELL_DOC, WEB_SEARCH_DOC
 from agent.sandboxes import get_manager
+
+log = logging.getLogger(__name__)
 
 # --- LLMs --------------------------------------------------------------------------
 
@@ -116,6 +119,18 @@ async def ollama_langchain(config: OllamaModelConfig, _builder: Builder) -> Asyn
 # --- Tool --------------------------------------------------------------------------
 
 
+async def _or_error(result: Awaitable[str]) -> str:
+    """The tool's result, or its error as text. If a tool raises, NAT reports the call
+    with no output, so the UI couldn't show what went wrong."""
+    try:
+        return await result
+    except Exception as error:
+        log.exception("A sandbox tool call failed.")
+        details = getattr(error, "details", None)  # A gRPC error's short message.
+        message = (details() if callable(details) else None) or str(error)
+        return f"The sandbox call failed: {type(error).__name__}: {message}"
+
+
 class OpenShellShellConfig(FunctionBaseConfig, name="openshell_shell"):
     """Runs a shell command in the current chat's OpenShell sandbox."""
 
@@ -132,7 +147,8 @@ async def openshell_shell(config: OpenShellShellConfig, _builder: Builder) -> As
     driver = SandboxShell(get_manager, config.timeout_seconds, config.max_output_chars)
 
     async def shell(command: str) -> str:
-        return await driver.run(Context.get().conversation_id or "default", command)
+        return await _or_error(
+            driver.run(Context.get().conversation_id or "default", command))
 
     yield FunctionInfo.from_fn(shell, description=SHELL_DOC)
 
@@ -151,6 +167,7 @@ async def openshell_web_search(config: OpenShellWebSearchConfig, _builder: Build
     driver = SandboxShell(get_manager, config.timeout_seconds, config.max_output_chars)
 
     async def web_search(query: str) -> str:
-        return await driver.web_search(Context.get().conversation_id or "default", query)
+        return await _or_error(
+            driver.web_search(Context.get().conversation_id or "default", query))
 
     yield FunctionInfo.from_fn(web_search, description=WEB_SEARCH_DOC)
